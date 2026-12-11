@@ -1,57 +1,72 @@
-"""The 3-Ingredient Home Recipe That Tastes Expensive — entry 2.
+"""Cassava in split coconut caramel — one-line recipe entry.
 
-Writes one recipe line to /output/entry.txt. Standard library only.
-
-Three ingredients only: cassava, coconut milk, and palm sugar.
-The trick is two-stage texture: steam, then chill uncovered so the
-cassava firms up, while the coconut milk and palm sugar reduce until
-the coconut oil splits out and the caramel turns amber. The cassava
-then sears in that same oil — no fourth ingredient, no added fat.
+Gate-approved line (156/160): three ingredients, one trick.
+The trick is sequence, not garnish: steam the cassava, chill it
+uncovered so the surface dries and firms, then sear it in the oil
+that splits out of coconut milk reduced with palm sugar. The fat
+for the sear is therefore produced by the sauce itself, so no
+fourth ingredient (butter, oil, salt) ever enters the pan.
+Standard library only; writes /output/entry.txt.
 """
 
 import os
 
-# Built in cooking order: ratio first, visual doneness cue second.
-# Gate revision (Mola/Mes/Shinobu/Cosmo/Frey + Roy control): 5cm chunks
-# lock steam time, "fridge" locks chill location (food safety), and
-# "low-reduce" locks heat so palm sugar cannot darken before the oil
-# splits; "sear cassava glossy" names the sear object (Roy/Cosmo/Frey
-# gate). Evidence notes must also record variety + peeled/drained
-# weight, so texture change is attributable to the chill, not the batch.
-STEAM = "Steam 500g peeled 5cm cassava chunks 25 min"
-CHILL = "fridge uncovered 6h"
-REDUCE = "low-reduce 200ml coconut milk + 60g palm sugar till amber oil splits"
-SEAR = "sear cassava glossy"
+# Cooking order is the recipe: heat, rest, reduce, sear.
+STAGES = (
+    "Steam 500g peeled 5cm cassava chunks 25 min",
+    "fridge uncovered 6h",
+    "low-reduce 200ml coconut milk + 60g palm sugar till amber oil splits",
+    "sear cassava glossy",
+)
 
-ENTRY = f"{STEAM}, {CHILL}; {REDUCE}, {SEAR}."
+INGREDIENTS = ("cassava", "coconut milk", "palm sugar")
+FORBIDDEN = ("salt", "butter", "garlic", "cream", "vanilla", "egg")
+TRICK_MARKERS = ("fridge uncovered", "amber oil splits", "5cm", "low-reduce")
+# Quantities are part of the gate text: 500g cassava against 200ml
+# coconut milk and 60g palm sugar is the ratio that lets the oil
+# split before the caramel scorches, so guard them explicitly.
+QUANTITIES = ("500g", "200ml", "60g", "25 min", "6h")
 
 
-def validate(text: str) -> str:
-    """One line, 1-160 chars, exactly three named ingredients."""
-    text = " ".join(text.split())
-    if not 1 <= len(text) <= 160:
-        raise ValueError(f"entry length {len(text)} out of range 1-160")
-    for ingredient in ("cassava", "coconut milk", "palm sugar"):
-        if ingredient not in text:
-            raise ValueError(f"missing ingredient: {ingredient}")
-    lowered = text.lower()
-    words = {word.strip(",:.;") for word in lowered.split()}
-    for extra in ("salt", "butter", "garlic", "cream", "vanilla", "egg"):
+def assemble(stages=STAGES):
+    """Join the stages the way a cook reads them: comma, semicolon, comma."""
+    return f"{stages[0]}, {stages[1]}; {stages[2]}, {stages[3]}."
+
+
+def check(line):
+    """Reject anything that breaks the brief before it reaches the judge."""
+    line = " ".join(line.split())
+    if not 1 <= len(line) <= 160:
+        raise ValueError(f"length {len(line)} outside 1-160")
+    if not line.isascii():
+        raise ValueError("line must be ASCII only")
+    lowered = line.lower()
+    for name in INGREDIENTS:
+        if name not in lowered:
+            raise ValueError(f"ingredient missing: {name}")
+    words = {w.strip(",:.;") for w in lowered.split()}
+    for extra in FORBIDDEN:
         if extra in words:
             raise ValueError(f"fourth ingredient named: {extra}")
-    if "amber oil splits" not in lowered or "fridge uncovered" not in lowered or "5cm" not in lowered or "low-reduce" not in lowered:
-        raise ValueError("the one small trick is missing")
-    if not text.isascii():
-        raise ValueError("entry must be ASCII only")
-    return text
+    for marker in TRICK_MARKERS:
+        if marker not in lowered:
+            raise ValueError(f"trick marker missing: {marker}")
+    for amount in QUANTITIES:
+        if amount not in lowered:
+            raise ValueError(f"quantity missing: {amount}")
+    if line.count(".") != 1 or not line.endswith("."):
+        raise ValueError("exactly one sentence, ending in a full stop")
+    return line
 
 
-def main() -> None:
-    text = validate(ENTRY)
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(text)
+def emit(line, path="/output/entry.txt"):
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(line)
+    return line
 
 
 if __name__ == "__main__":
-    main()
+    emit(check(assemble()))
